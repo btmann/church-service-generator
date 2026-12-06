@@ -1,0 +1,53 @@
+{
+    "lyrics": {
+        "1": [
+            "1.\nOn Zion's glorious summit stood\nA numerous host redeemed by blood!  \nThey hymned their King in strains divine;  \nI heard the song and strove to join,\nI heard the song and strove to join.  "
+        ],
+        "2": [
+            "2.\nHere all who suffered sword or flame\nFor truth, or Jesus' lovely name,\nShout victory now and hail the Lamb,\nAnd bow before the great I AM,\nAnd bow before the great I AM.  "
+        ],
+        "3": [
+            "3.\nWhile everlasting ages roll,\nEternal love shall feast their soul,\nAnd scenes of bliss, for ever new,\nRise in succession to their view,\nRise in succession to their view.  "
+        ],
+        "sanctus": [
+            "Holy, holy, holy Lord,\nGod of hosts, on high adored!  \nWho like me Thy praise should sing,\nO Almighty King!  \nHoly, holy, holy Lord,\nGod of hosts, on high adored!  \nHoly, holy, holy.  "
+        ]
+    },
+    "verses": {
+        "1": [
+            1,
+            2,
+            3
+        ],
+        "2": [
+            4,
+            5,
+            6
+        ],
+        "3": [
+            7,
+            8,
+            9
+        ]
+    },
+    "chorus": {},
+    "codas": {
+        "Sanctus": [
+            10,
+            11,
+            12,
+            13
+        ]
+    },
+    "title": "On Zion’s Glorious Summit",
+    "copyright": "© 2002 The Paperless Hymnal™",
+    "number": "515",
+    "credits": "Words: John Kent\nMusic: Robert Skene",
+    "window_orientation": "wide",
+    "window": [
+        0.33952370781717267,
+        0.8,
+        9.0,
+        4.970952584365655
+    ]
+}
