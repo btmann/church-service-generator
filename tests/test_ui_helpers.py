@@ -361,3 +361,39 @@ class TestSongSourceGroup:
     def test_plain_book_folder_keeps_one_level(self):
         fn = load(["song_source_group"])["song_source_group"]
         assert fn({"source_folder": "pftl/012"}) == "ehsf/pftl"
+
+
+class TestGetSongCodas:
+    """Names of a song's extra closing sections (Sanctus/Amen/Coda), which
+    the Flow tab turns into an include/leave-out checkbox."""
+
+    def _fn(self, meta=None, raises=None):
+        from types import SimpleNamespace
+
+        def load_meta(book, number, paths, source_folder=""):
+            if raises:
+                raise raises
+            return meta
+
+        fake_slides = SimpleNamespace(
+            get_song_paths_new=lambda book, number: ("000", {}),
+            load_song_meta_with_fallback=load_meta,
+        )
+        return load(["get_song_codas"], {"slides": fake_slides})["get_song_codas"]
+
+    def test_lists_coda_names_in_order(self):
+        fn = self._fn({"codas": {"Sanctus": [10, 11], "Amen": [12]}})
+        assert fn("pftl", 515) == ["Sanctus", "Amen"]
+
+    def test_song_without_codas_returns_empty(self):
+        assert self._fn({"codas": {}})("pftl", 738) == []
+
+    def test_missing_or_null_codas_key_returns_empty(self):
+        assert self._fn({})("pftl", 738) == []
+        assert self._fn({"codas": None})("pftl", 738) == []
+
+    def test_unreadable_metadata_returns_empty_instead_of_raising(self):
+        assert self._fn(raises=FileNotFoundError("nope"))("pftl", 999) == []
+
+    def test_non_numeric_song_number_returns_empty(self):
+        assert self._fn({"codas": {"Sanctus": [1]}})("pftl", "abc") == []

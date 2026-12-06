@@ -787,3 +787,109 @@ class TestCollectionReadingIsOptional:
         assert list(at.exception) == []
         assert at.checkbox(key="collection_has_reading_coll-1").value is True
         assert at.number_input(key="reading_index_coll-1").value == 0
+
+
+class TestShowLeadersOnWelcomeSlideOption:
+    """The welcome slide's rotating leader-names panel is off by default
+    (so it only switches between English and Spanish) and comes back with
+    a checkbox. The song leader's name stays in the speaker notes both ways.
+    """
+
+    def _generate(self, show_leaders):
+        at = start_normal_template()
+        at.text_input(key="leader_Song Leader").set_value("Alice Test Leader").run()
+        if show_leaders:
+            at.checkbox(key="show_leaders_on_welcome").set_value(True).run()
+        at.button(key=_generate_button(at).key).click().run(timeout=60)
+        assert list(at.exception) == []
+        return at.session_state["generated_files"]["pptx_path"]
+
+    def _welcome_slide_text(self, prs):
+        return " ".join(
+            sh.text_frame.text for sh in prs.slides[0].shapes if sh.has_text_frame
+        )
+
+    def test_checkbox_defaults_to_off(self):
+        at = start_normal_template()
+        assert at.checkbox(key="show_leaders_on_welcome").value is False
+
+    def test_default_leaves_the_names_off_the_welcome_slide_but_in_the_notes(self):
+        pptx_path = self._generate(show_leaders=False)
+        try:
+            from pptx import Presentation
+            prs = Presentation(pptx_path)
+            assert "Alice Test Leader" not in self._welcome_slide_text(prs)
+            assert prs.slides[0].notes_slide.notes_text_frame.text == "Song Leader: Alice Test Leader"
+        finally:
+            _cleanup_generated_files(pptx_path)
+
+    def test_checking_the_box_puts_the_names_back(self):
+        pptx_path = self._generate(show_leaders=True)
+        try:
+            from pptx import Presentation
+            prs = Presentation(pptx_path)
+            assert "Alice Test Leader" in self._welcome_slide_text(prs)
+            assert prs.slides[0].notes_slide.notes_text_frame.text == "Song Leader: Alice Test Leader"
+        finally:
+            _cleanup_generated_files(pptx_path)
+
+
+class TestSongCodaOption:
+    """Songs with an extra closing section (a Sanctus, Amen, Coda...) only
+    include it when the song's "coda" flag is on -- the UI used to hardcode
+    it off, so those sections silently never appeared and there was no way
+    to ask for them. phss-015 (a one-slide Coda) is the real repo song used
+    here. The checkbox only exists for songs that have such a section and
+    defaults to including it.
+    """
+
+    def _custom_song(self, book, number):
+        at = AppTest.from_file(str(UI_PY))
+        at.run(timeout=30)
+        at.selectbox(key="template_select").set_value("Custom Template (Build Order)").run()
+        at.selectbox(key="custom_item_type_select").set_value("song").run()
+        at.button(key="custom_add_item").click().run()
+        at.selectbox(key="book_song-1").set_value(book).run()
+        at.number_input(key="song_song-1").set_value(number).run()
+        assert list(at.exception) == []
+        return at
+
+    def _generate_slide_count(self, at):
+        at.button(key=_generate_button(at).key).click().run(timeout=60)
+        assert list(at.exception) == []
+        pptx_path = at.session_state["generated_files"]["pptx_path"]
+        try:
+            from pptx import Presentation
+            return len(Presentation(pptx_path).slides)
+        finally:
+            _cleanup_generated_files(pptx_path)
+
+    def test_song_with_a_coda_gets_a_checkbox_defaulting_to_included(self):
+        at = self._custom_song("phss", 15)
+        box = at.checkbox(key="coda_song-1")
+        assert box.value is True
+        assert "Coda" in box.label
+
+    def test_song_without_a_coda_has_no_checkbox(self):
+        at = self._custom_song("pftl", 738)
+        assert not any(cb.key == "coda_song-1" for cb in at.checkbox)
+
+    def test_included_by_default_adds_the_coda_slide(self):
+        with_coda = self._generate_slide_count(self._custom_song("phss", 15))
+        at = self._custom_song("phss", 15)
+        at.checkbox(key="coda_song-1").set_value(False).run()
+        without_coda = self._generate_slide_count(at)
+        assert with_coda == without_coda + 1  # phss-015's Coda is one image
+
+    def test_a_coda_saved_off_on_the_item_is_respected(self):
+        # e.g. a past service generated while the UI always wrote coda=0
+        at = AppTest.from_file(str(UI_PY))
+        at.run(timeout=30)
+        at.selectbox(key="template_select").set_value("Custom Template (Build Order)").run()
+        at.session_state["custom_template_items"] = [
+            {"type": "song", "id": "song-1", "position": "Song Leader 1",
+             "book": "phss", "song": "15", "coda": 0},
+        ]
+        at.run(timeout=30)
+        assert list(at.exception) == []
+        assert at.checkbox(key="coda_song-1").value is False

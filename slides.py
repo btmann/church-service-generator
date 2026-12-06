@@ -3124,6 +3124,46 @@ def add_visitor_card(outp, language, item, navitems, ndi):
 	return slide
 
 
+# The welcome layouts animate their shapes by id (see template-2020.pptx):
+#   3 english logo, 11 leaders panel, 13 spanish order of worship,
+#   16 english order of worship.
+# Left alone, the leaders panel rotates in between the order of worship
+# panels. These helpers re-time the animation for decks that leave it out.
+WELCOME_SPID_LOGO = 3
+WELCOME_SPID_ORDER_ESP = 13
+WELCOME_SPID_ORDER_ENG = 16
+WELCOME_NEVER_MS = "3600000"
+
+def welcome_layout_effects(layout):
+	P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+	effects = []
+	for ctn in layout._element.iter(P + "cTn"):
+		preset = ctn.get("presetClass")
+		cond = ctn.find(P + "stCondLst/" + P + "cond")
+		spids = set(int(t.get("spid")) for t in ctn.iter(P + "spTgt"))
+		if preset is not None and cond is not None and len(spids) == 1:
+			effects.append((spids.pop(), preset, cond))
+	return effects
+
+def remove_welcome_leaders_animation(layout, language):
+	effects = welcome_layout_effects(layout)
+	if language == "bil":
+		# The english layer hands over to the spanish layer when its logo
+		# exits; make the english order of worship leave, and the spanish
+		# one arrive, at that same moment instead of around the leaders.
+		swap = [c.get("delay") for spid, preset, c in effects if spid == WELCOME_SPID_LOGO and preset == "exit"][0]
+		for spid, preset, cond in effects:
+			if spid == WELCOME_SPID_ORDER_ENG and preset == "exit":
+				cond.set("delay", swap)
+			elif spid == WELCOME_SPID_ORDER_ESP and preset == "entr":
+				cond.set("delay", swap)
+	else:
+		# one language only: the order of worship simply stays up
+		for spid, preset, cond in effects:
+			if spid == WELCOME_SPID_ORDER_ENG and preset == "exit":
+				cond.set("delay", WELCOME_NEVER_MS)
+
+
 # add_welcome: add "welcome to service" slide displaying order of worship
 def add_welcome(outp, language, worship, navitems, ndi):
 	order = []
@@ -3183,9 +3223,15 @@ def add_welcome(outp, language, worship, navitems, ndi):
 		wd_esp = worship['date']		# for legacy compatibility
 
 
-	# populate leaders (just one for both bil and single language)
+	# populate leaders (just one for both bil and single language), unless
+	# the spec leaves the rotating leaders panel out (the default) -- the
+	# song leader's name still goes into this slide's speaker notes below
 	v = get_placeholder(slide, LAYOUT_WELCOME_LEADERS)
-	add_worship_leaders(slide, v, order)
+	if worship.get('show_leaders', False):
+		add_worship_leaders(slide, v, order)
+	else:
+		v._element.getparent().remove(v._element)
+		remove_welcome_leaders_animation(layout, language)
 
 
 	mapping = [LAYOUT_WELCOME_ENG_LOGO, LAYOUT_WELCOME_ENG_DATE, LAYOUT_WELCOME_ENG_SILENCE, LAYOUT_WELCOME_ENG_ORDER]

@@ -1310,3 +1310,72 @@ class TestGroupMeetingSidebarFontSize:
         esp_navbar = slides.get_placeholder(slide, slides.LAYOUT_TITLE_BIL_ESP_NAVBAR)
         run = esp_navbar.text_frame.paragraphs[0].runs[0]
         assert run.font.size == Pt(18)
+
+
+class TestWelcomeLeadersPanel:
+    """The welcome slide used to rotate a panel of leader names in between
+    its order-of-worship panels. It's now left out unless the spec asks for
+    it (show_leaders), so the slide only switches between English and
+    Spanish -- the song leader's name still goes into the speaker notes."""
+
+    def _build(self, language, ndi, **extra):
+        from pptx import Presentation
+        worship = {
+            'isodate': '2026-05-10T10:00:00', 'type': 'Sun - PM',
+            'language': language, 'leader': 'Alice',
+            'items': [{'type': 'welcome'},
+                      {'type': 'prayer', 'position': 'First Prayer', 'leader': 'Bob'}],
+        }
+        worship.update(extra)
+        outp = Presentation(slides.assetRoot + "template-2020.pptx")
+        navitems = slides.get_navbar(worship, language)
+        slides.add_welcome(outp, language, worship, navitems, ndi)
+        return outp.slides[-1]
+
+    def _delays(self, slide):
+        return {
+            (spid, preset): cond.get("delay")
+            for spid, preset, cond in slides.welcome_layout_effects(slide.slide_layout)
+            if spid in (slides.WELCOME_SPID_LOGO, slides.WELCOME_SPID_ORDER_ESP, slides.WELCOME_SPID_ORDER_ENG)
+        }
+
+    def _slide_text(self, slide):
+        return " ".join(sh.text_frame.text for sh in slide.shapes if sh.has_text_frame)
+
+    def test_leaders_panel_is_left_out_by_default(self):
+        slide = self._build("bil", -1)
+        assert "Bob" not in self._slide_text(slide)
+
+    def test_show_leaders_puts_the_panel_back(self):
+        slide = self._build("bil", -1, show_leaders=True)
+        assert "Bob" in self._slide_text(slide)
+
+    def test_song_leader_stays_in_the_notes_either_way(self):
+        assert self._build("bil", -1).notes_slide.notes_text_frame.text == "Song Leader: Alice"
+        assert self._build("bil", -1, show_leaders=True).notes_slide.notes_text_frame.text == "Song Leader: Alice"
+
+    def test_bilingual_order_of_worship_swaps_with_the_rest_of_the_layer(self):
+        # English order leaves, and Spanish order arrives, at the moment the
+        # English logo exits -- not earlier/later around the leaders panel.
+        d = self._delays(self._build("bil", -1))
+        swap = d[(slides.WELCOME_SPID_LOGO, "exit")]
+        assert d[(slides.WELCOME_SPID_ORDER_ENG, "exit")] == swap
+        assert d[(slides.WELCOME_SPID_ORDER_ESP, "entr")] == swap
+
+    def test_bilingual_timing_is_untouched_when_leaders_are_shown(self):
+        d = self._delays(self._build("bil", -1, show_leaders=True))
+        assert d[(slides.WELCOME_SPID_ORDER_ENG, "exit")] == "12500"
+        assert d[(slides.WELCOME_SPID_ORDER_ESP, "entr")] == "26500"
+
+    def test_single_language_order_of_worship_never_leaves(self):
+        d = self._delays(self._build("eng", 0))
+        assert d[(slides.WELCOME_SPID_ORDER_ENG, "exit")] == slides.WELCOME_NEVER_MS
+
+    def test_single_language_timing_is_untouched_when_leaders_are_shown(self):
+        d = self._delays(self._build("eng", 0, show_leaders=True))
+        assert d[(slides.WELCOME_SPID_ORDER_ENG, "exit")] == "15000"
+
+    def test_retiming_one_deck_does_not_leak_into_the_next(self):
+        self._build("bil", -1)
+        d = self._delays(self._build("bil", -1, show_leaders=True))
+        assert d[(slides.WELCOME_SPID_ORDER_ENG, "exit")] == "12500"

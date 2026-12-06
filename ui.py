@@ -711,7 +711,19 @@ def get_song_structure(book, song_num, source_folder=""):
         return [], [], str(e)
 
 
-def generate_presentation(date, time, template, songs_data, leaders_data, readings_data=None, service_type='Sun - AM', template_items_override=None):
+def get_song_codas(book, song_num, source_folder=""):
+    """Names of a song's extra closing sections ("Sanctus", "Amen", "Coda",
+    ...), in order; empty if it has none or its metadata can't be loaded."""
+    try:
+        song_value = int(song_num)
+        _, paths = slides.get_song_paths_new(book, song_value)
+        meta = slides.load_song_meta_with_fallback(book, song_value, paths, source_folder)
+        return [str(name) for name in (meta.get('codas') or {}).keys()]
+    except Exception:
+        return []
+
+
+def generate_presentation(date, time, template, songs_data, leaders_data, readings_data=None, service_type='Sun - AM', template_items_override=None, show_leaders=False):
     """Generate the complete presentation"""
     try:
         # Step 1: Create worship files
@@ -746,6 +758,11 @@ def generate_presentation(date, time, template, songs_data, leaders_data, readin
         leaders = leaders_file_data.get('leaders', {})
         if not isinstance(leaders, dict):
             raise ValueError(f"leaders.json['leaders'] should be dict, got {type(leaders).__name__}")
+
+        # The welcome slide's rotating leader-names panel is off unless asked
+        # for; the song leader's name still goes into its speaker notes.
+        if show_leaders:
+            spec['show_leaders'] = True
 
         # Mirrors worship.py's generate_json: slides.add_welcome() writes this
         # into the welcome slide's speaker notes ("Song Leader: <name>"), but
@@ -1413,11 +1430,30 @@ with flow_tab:
             elif has_song_selected and not available_verses and not available_chorus:
                 st.caption(f"Song {book.upper()}-{int(song_num):03d} was found, but it has no verse/chorus layout data.")
 
+            # Songs like Sanctus-bearing hymns have an extra closing section the
+            # slides code only includes when the song's "coda" is switched on --
+            # this used to be hardcoded off, so those sections silently never
+            # appeared. Defaults to on; a "coda" saved on the item (e.g. from
+            # Load Past Service) is respected instead.
+            available_codas = get_song_codas(book, int(song_num), source_folder) if has_song_selected else []
+            include_coda = False
+            if available_codas:
+                coda_key = f"coda_{item_id}"
+                if coda_key not in st.session_state:
+                    saved_coda = item.get("coda") if isinstance(item, dict) else None
+                    st.session_state[coda_key] = True if saved_coda is None else bool(saved_coda)
+                include_coda = st.checkbox(
+                    f"Include {' + '.join(available_codas)} ({item_id})",
+                    key=coda_key,
+                    help="This song has an extra section after its verses. "
+                         "Uncheck to leave it out of the slides.",
+                )
+
             if has_song_selected:
                 song_payload = {
                     "book": book,
                     "song": str(song_num),
-                    "coda": 0
+                    "coda": 1 if include_coda else 0
                 }
 
                 selected_source_folder = source_folder or st.session_state.get(f"song_source_{item_id}", "")
@@ -1639,6 +1675,18 @@ missing_song_leader = (
 if missing_song_leader:
     st.warning("Song Leader name is required before generating the presentation.")
 
+show_leaders_on_welcome = st.checkbox(
+    "Show leader names on the welcome slide",
+    value=False,
+    key="show_leaders_on_welcome",
+    help=(
+        "Adds a panel of leader names that rotates in between the order of "
+        "worship on the welcome slide. Off by default, so the slide only "
+        "switches between English and Spanish. The song leader's name is "
+        "always in the slide's speaker notes either way."
+    ),
+)
+
 col_left, col_generate, col_right = st.columns([1, 1.2, 1])
 
 with col_generate:
@@ -1653,8 +1701,9 @@ with col_generate:
                 readings_input if 'readings_input' in locals() else {},
                 service_type,
                 template_items_override=template_items if selected_template == CUSTOM_TEMPLATE_KEY else None,
+                show_leaders=show_leaders_on_welcome,
             )
-        
+
         if success:
             pptx_bytes = read_binary_file(debug_info)
             st.session_state.generated_files = {
