@@ -112,6 +112,7 @@ Reference table for the `"reading"` index used on Lord's Supper (`ls-am`/`ls-pm`
 | 103 | 1 Corinthians 11:27-29 | 1 Corintios 11:27-29  |
 | 104 | Luke 23:27-31 | Lucas 23:27-31 |
 | 105 | Matthew 12:14-21 | Mateo 12:14-21 |
+| 106 | Hebrews 12:22-24 | Hebreos 12:22-24 |
 
 ## Collection Readings (`readings-collection.pptx`)
 

@@ -726,9 +726,9 @@ class TestSupperReading1Cor11_27to29Nasb95:
         eng_ref, _ = slides.get_supper_reading(51, 0)
         assert eng_ref.text == "1 Corinthians 11:27-32"
 
-    def test_index_106_still_out_of_range(self):
+    def test_index_107_still_out_of_range(self):
         with pytest.raises(ValueError, match="out of range"):
-            slides.get_supper_reading(106, 0)
+            slides.get_supper_reading(107, 0)
 
 
 class TestSupperReadingLuke23_27to31Nasb95:
@@ -769,9 +769,9 @@ class TestSupperReadingLuke23_27to31Nasb95:
         eng_ref, _ = slides.get_supper_reading(103, 0)
         assert eng_ref.text == "1 Corinthians 11:27-29"
 
-    def test_index_106_still_out_of_range(self):
+    def test_index_107_still_out_of_range(self):
         with pytest.raises(ValueError, match="out of range"):
-            slides.get_supper_reading(106, 0)
+            slides.get_supper_reading(107, 0)
 
 
 class TestSupperReadingMatthew12_14to21Nasb95:
@@ -816,9 +816,9 @@ class TestSupperReadingMatthew12_14to21Nasb95:
         eng_ref, _ = slides.get_supper_reading(104, 0)
         assert eng_ref.text == "Luke 23:27-31"
 
-    def test_index_106_still_out_of_range(self):
+    def test_index_107_still_out_of_range(self):
         with pytest.raises(ValueError, match="out of range"):
-            slides.get_supper_reading(106, 0)
+            slides.get_supper_reading(107, 0)
 
 
 class TestAnnouncementsTitleItemType:
@@ -1379,3 +1379,40 @@ class TestWelcomeLeadersPanel:
         self._build("bil", -1)
         d = self._delays(self._build("bil", -1, show_leaders=True))
         assert d[(slides.WELCOME_SPID_ORDER_ENG, "exit")] == "12500"
+
+
+class TestSupperReadingHebrews12_22to24Nasb95:
+    """Added Lord's Supper reading at index 106: Hebrews 12:22-24 in the
+    NASB95 wording (English) and RVR1960 (Spanish), matching 103-105."""
+
+    def test_index_106_is_nasb95_hebrews_12_22_24(self):
+        eng_ref, eng_passage = slides.get_supper_reading(106, 0)
+        assert eng_ref.text == "Hebrews 12:22-24"
+        assert eng_passage.text == (
+            "But you have come to Mount Zion and to the city of the living God, the "
+            "heavenly Jerusalem, and to myriads of angels, to the general assembly and "
+            "church of the firstborn who are enrolled in heaven, and to God, the Judge "
+            "of all, and to the spirits of the righteous made perfect, and to Jesus, the "
+            "mediator of a new covenant, and to the sprinkled blood, which speaks better "
+            "than the blood of Abel."
+        )
+
+    def test_index_106_spanish_is_rvr1960(self):
+        esp_ref, esp_passage = slides.get_supper_reading(106, 1)
+        assert esp_ref.text == "Hebreos 12:22-24"
+        assert esp_passage.text == (
+            "Sino que os habéis acercado al monte de Sion, a la ciudad del Dios vivo, la "
+            "Jerusalén celestial, a la compañía de muchos millares de ángeles, a la "
+            "congregación de los primogénitos que están inscritos en los cielos, a Dios "
+            "el Juez de todos, a los espíritus de los justos hechos perfectos, a Jesús el "
+            "Mediador del nuevo pacto, y a la sangre rociada que habla mejor que la de "
+            "Abel."
+        )
+
+    def test_existing_index_105_still_intact(self):
+        eng_ref, _ = slides.get_supper_reading(105, 0)
+        assert eng_ref.text == "Matthew 12:14-21"
+
+    def test_index_107_still_out_of_range(self):
+        with pytest.raises(ValueError, match="out of range"):
+            slides.get_supper_reading(107, 0)
